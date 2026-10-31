@@ -22,6 +22,7 @@ export function validState(value: unknown): value is PortfolioState {
   return Array.isArray(p.assets) && p.assets.every(a => a && typeof a === 'object'
     && ['id', 'category', 'name'].every(k => typeof a[k] === 'string')
     && (a.cashCurrency === undefined || a.cashCurrency === 'KRW' || a.cashCurrency === 'USD')
+    && (a.manualPriceCurrency === undefined || a.manualPriceCurrency === 'KRW' || a.manualPriceCurrency === 'USD')
     && ['quantity', 'avgPriceUsd', 'avgPriceKrw', 'currentPriceUsd', 'currentPriceKrw'].every(k => finite(a[k])))
     && Array.isArray(p.history) && p.history.every(h => h && typeof h.date === 'string' && finite(h.totalValueKrw) && finite(h.totalPrincipalKrw))
     && finite(p.goal) && finite(p.usdToKrw) && Number(p.usdToKrw) > 0 && finite(p.yesterdayValue)

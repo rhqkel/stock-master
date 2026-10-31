@@ -7,10 +7,10 @@ import { appendChange } from '@/lib/portfolio-history';
 import { calculateRebalance, migrateRebalance, rebalanceKey } from '@/lib/portfolio-rebalance';
 import DashboardSection, { DashboardNavigation, sections } from './dashboard-section';
 import ChangeHistory from './change-history';
-import { revalueAsset, editAsset, selectAssets, type AssetSort } from '@/lib/asset-calculations';
+import { revalueAsset, editAsset, selectAssets, moveAssetToIndex, ASSET_CATEGORIES, type AssetSort } from '@/lib/asset-calculations';
 import { AmountPrivacy, PrivateNumberInput } from './amount-privacy';
 export type { Asset } from '@/lib/portfolio-types';
-import MobileAssetCards from './mobile-asset-cards';
+import AssetHoldingList from './asset-holding-list';
 import {
   PieChart,
   Pie,
@@ -42,7 +42,7 @@ const KOR_STOCK_DICT: Record<string, string> = {
   "카카오": "035720",
 };
 
-const ALL_CATEGORIES = ["가상자산", "미국주식", "국내주식", "현금"];
+const ALL_CATEGORIES = ASSET_CATEGORIES;
 const PIE_COLORS = ["#0ea5e9", "#10b981", "#f59e0b", "#8b5cf6", "#ec4899", "#64748b"];
 
 // --- 히트맵 커스텀 렌더러 ---
@@ -192,7 +192,7 @@ export default function PortfolioDashboard({ storagePrefix = "", onSnapshot }: {
   const updateAsset = (id: string, field: keyof Asset, val: string | number) => {
     const asset = assets.find(item => item.id === id);
     if (!asset || String(asset[field]) === String(val)) return;
-    const labels: Partial<Record<keyof Asset, string>> = { name: '이름', category: '분류', quantity: '수량', avgPriceUsd: '달러 평단가', avgPriceKrw: '원화 평단가', currentPriceUsd: '달러 보유액', currentPriceKrw: '원화 보유액', cashCurrency: '현금 기준 통화' };
+    const labels: Partial<Record<keyof Asset, string>> = { name: '이름', category: '분류', quantity: '수량', avgPriceUsd: '달러 평단가', avgPriceKrw: '원화 평단가', currentPriceUsd: '달러 현재가/보유액', currentPriceKrw: '원화 현재가/보유액', cashCurrency: '현금 기준 통화', manualPriceCurrency: '현재가 기준 통화' };
     recordChange(`${asset.name || '자산'} ${labels[field] || field} 수정`, `asset:${id}:${field}`);
     setAssets(previous => previous.map(item => item.id === id ? editAsset(item, field, val, usdToKrw) : item));
   };
@@ -202,6 +202,14 @@ export default function PortfolioDashboard({ storagePrefix = "", onSnapshot }: {
     if (!asset) return;
     recordChange(`${asset.name || '자산'} 삭제`);
     setAssets(prev => prev.filter(item => item.id !== id));
+  };
+
+  const reorderAsset = (id: string, index: number) => {
+    const reordered = moveAssetToIndex(assets, id, index);
+    if (reordered === assets) return;
+    const asset = assets.find(item => item.id === id);
+    recordChange(`${asset?.name || '종목'} 순서 변경`, `order:${id}`);
+    setAssets(reordered);
   };
 
   const addAsset = () => {
@@ -314,7 +322,7 @@ export default function PortfolioDashboard({ storagePrefix = "", onSnapshot }: {
   };
 
   const fetchCurrentPrice = async (id: string, category: string, name: string, currentFx: number) => {
-    if (category === "현금" || !name || name === "종목명") return;
+    if (category === "현금" || category === "무한매수" || !name || name === "종목명") return;
     let tickerToSearch = name.trim();
 
     if (category === "가상자산" && !tickerToSearch.includes("-USD")) {
@@ -345,7 +353,7 @@ export default function PortfolioDashboard({ storagePrefix = "", onSnapshot }: {
         }
         setAssets((prev) =>
           prev.map((a) =>
-            a.id === id
+            a.id === id && a.category === category && a.name === name
               ? {
                   ...a,
                   currentPriceUsd: priceUsd,
@@ -371,7 +379,7 @@ export default function PortfolioDashboard({ storagePrefix = "", onSnapshot }: {
       const latestFx = await fetchExchangeRate();
       await fetchGlobalIndices();
       for (const asset of assets) {
-        if (asset.category !== "현금") {
+        if (asset.category !== "현금" && asset.category !== "무한매수") {
           await fetchCurrentPrice(asset.id, asset.category, asset.name, latestFx);
           await new Promise((resolve) => setTimeout(resolve, 150));
         }
@@ -468,6 +476,7 @@ export default function PortfolioDashboard({ storagePrefix = "", onSnapshot }: {
             id: a.id || Date.now().toString(),
             category: a.category || "현금",
             cashCurrency: a.cashCurrency === "USD" || (!a.cashCurrency && curKrw === 0 && curUsd > 0) ? "USD" : "KRW",
+            manualPriceCurrency: a.manualPriceCurrency === 'KRW' ? 'KRW' : 'USD',
             name: a.name || "",
             quantity: isCash ? 1 : Number(a.quantity) || 0,
             avgPriceUsd: isCash ? curUsd : Number(a.avgPriceUsd) || 0,
@@ -1297,9 +1306,7 @@ export default function PortfolioDashboard({ storagePrefix = "", onSnapshot }: {
           <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-3 mb-4">
             <h4 className="text-sm font-bold text-slate-600">
               내 자산 {assets.length}개 중 {visibleAssets.length}개 표시{" "}
-              <span className="text-xs font-normal text-slate-400">
-                (현금 선택 시 매수 평단가는 입력 불필요하며 보유액만 입력)
-              </span>
+              <span className="asset-manager-subtitle">평가액은 한눈에, 상세 입력은 필요한 때에</span>
             </h4>
             <div className="flex gap-2 asset-manager-buttons">
               <button
@@ -1321,165 +1328,22 @@ export default function PortfolioDashboard({ storagePrefix = "", onSnapshot }: {
           <div className="asset-search-controls">
             <label>종목 검색<input type="search" placeholder="종목명 또는 티커" value={searchQuery} onChange={event => setSearchQuery(event.target.value)} /></label>
             <label>자산 분류<select value={assetCategory} onChange={event => setAssetCategory(event.target.value)}>{['전체', ...ALL_CATEGORIES].map(category => <option key={category}>{category}</option>)}</select></label>
-            <label>정렬<select value={assetSort} onChange={event => setAssetSort(event.target.value as AssetSort)}><option value="registered">등록순</option><option value="value">평가금액 큰 순</option><option value="return-desc">수익률 높은 순</option><option value="return-asc">수익률 낮은 순</option><option value="name">이름순</option></select></label>
+            <label>정렬<select value={assetSort} onChange={event => setAssetSort(event.target.value as AssetSort)}><option value="registered">직접 지정순</option><option value="value">평가금액 큰 순</option><option value="return-desc">수익률 높은 순</option><option value="return-asc">수익률 낮은 순</option><option value="name">이름순</option></select></label>
             <button onClick={resetAssetFilters}>초기화</button>
           </div>
-          <p className="asset-controls-note">검색·정렬은 이 목록에만 적용됩니다. 전체 자산 합계와 차트는 바뀌지 않습니다. 평단가는 매수 당시 금액을 입력하세요. 환율 갱신으로 바뀌지 않습니다.</p>
+          <div className="asset-order-notice"><p>{assetSort === 'registered' ? '카드 아래의 ↑ ↓ 버튼으로 옮기거나, 위치를 선택해 원하는 순서로 배치하세요. PC·모바일 모두 사용할 수 있습니다.' : '현재 자동 정렬 중입니다. 순서를 직접 바꾸려면 직접 지정순으로 전환하세요.'}</p>{assetSort !== 'registered' && <button onClick={() => setAssetSort('registered')}>순서 편집</button>}</div>
+          <p className="asset-controls-note">수정 내용과 직접 지정한 순서는 자동 저장·동기화됩니다. 무한매수는 현재가를 직접 입력하며 전체 시세 갱신으로 덮어쓰지 않습니다.</p>
           {hideAmounts && <p className="asset-controls-note" role="status">금액·수량을 숨겼습니다. 금액을 표시하면 다시 수정할 수 있습니다.</p>}
           {visibleAssets.length === 0 && assets.length > 0 && <p className="mobile-assets-empty">검색 조건에 맞는 자산이 없어요.</p>}
-          <div className="md:hidden">{(visibleAssets.length > 0 || assets.length === 0) && <MobileAssetCards assets={visibleAssets} currency={currency} onUpdate={updateAsset}
-            onRemove={removeAsset} refreshing={isRefreshing}
-            onRefresh={asset => { void fetchCurrentPrice(asset.id, asset.category, asset.name, usdToKrw); }} />}</div>
-          <div className="hidden md:block overflow-x-auto max-h-[500px] overflow-y-auto rounded-lg border border-slate-200">
-            <table className="w-full text-xs text-left whitespace-nowrap">
-              <thead className="bg-slate-100 text-slate-600 uppercase font-semibold sticky top-0 z-10 shadow-sm">
-                <tr>
-                  <th className="py-3 px-3">분류</th>
-                  <th className="py-3 px-3">종목명</th>
-                  <th className="py-3 px-3">수량</th>
-                  <th className="py-3 px-3">매수 평단가 ($)</th>
-                  <th className="py-3 px-3">매수 평단가 (₩)</th>
-                  <th className="py-3 px-3">현재 시세 / 현금 보유액 ($)</th>
-                  <th className="py-3 px-3">현재 시세 / 현금 보유액 (₩)</th>
-                  <th className="py-3 px-3">수익률 ($)</th>
-                  <th className="py-3 px-3">수익률 (₩)</th>
-                  <th className="py-3 px-3 text-center">갱신/삭제</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 bg-white">
-                {visibleAssets.map((a) => {
-                  const isCash = a.category === "현금";
-                  const profitRateUsd = !isCash && a.avgPriceUsd > 0 ? ((a.currentPriceUsd - a.avgPriceUsd) / a.avgPriceUsd) * 100 : 0;
-                  const profitRateKrw = !isCash && a.avgPriceKrw > 0 ? ((a.currentPriceKrw - a.avgPriceKrw) / a.avgPriceKrw) * 100 : 0;
-
-                  return (
-                    <tr key={a.id} className="hover:bg-slate-50 transition-colors">
-                      <td className="py-2 px-2">
-                        <select
-                          className="bg-transparent border border-slate-200 rounded px-2 py-1.5 outline-none focus:border-blue-500 font-medium text-slate-700"
-                          value={a.category}
-                          onChange={(e) => updateAsset(a.id, "category", e.target.value)}
-                        >
-                          <option value="가상자산">가상자산</option>
-                          <option value="미국주식">미국주식</option>
-                          <option value="국내주식">국내주식</option>
-                          <option value="현금">현금</option>
-                        </select>
-                        {isCash && <select aria-label="현금 기준 통화" value={a.cashCurrency || 'KRW'} onChange={event => updateAsset(a.id, 'cashCurrency', event.target.value)} className="block mt-2 border rounded p-1.5"><option value="KRW">원화 기준</option><option value="USD">달러 기준</option></select>}
-                      </td>
-                      <td className="py-2 px-2">
-                        <input
-                          className="bg-transparent border border-slate-200 rounded px-2 py-1.5 outline-none focus:border-blue-500 font-bold w-28"
-                          value={a.name}
-                          onChange={(e) => updateAsset(a.id, "name", e.target.value)}
-                          placeholder={isCash ? "예수금 명칭" : "TQQQ"}
-                        />
-                      </td>
-                      <td className="py-2 px-2">
-                        {isCash ? (
-                          <span className="inline-block px-2 py-1.5 text-slate-400 font-mono">1 (고정)</span>
-                        ) : (
-                          <PrivateNumberInput
-
-                            className="bg-transparent border border-slate-200 rounded px-2 py-1.5 outline-none focus:border-blue-500 font-mono w-20"
-                            value={a.quantity}
-                            onChange={(e) => updateAsset(a.id, "quantity", e.target.value)}
-                          />
-                        )}
-                      </td>
-                      <td className="py-2 px-2">
-                        {isCash ? (
-                          <span className="inline-block bg-slate-100 text-slate-400 px-2.5 py-1.5 rounded font-semibold">
-                            입력 불필요
-                          </span>
-                        ) : (
-                          <PrivateNumberInput
-
-                            step="0.01"
-                            className="border border-blue-200 bg-blue-50/30 rounded px-2 py-1.5 outline-none focus:border-blue-500 font-mono font-bold text-blue-700 w-28"
-                            value={a.avgPriceUsd}
-                            onChange={(e) => updateAsset(a.id, "avgPriceUsd", e.target.value)}
-                          />
-                        )}
-                      </td>
-                      <td className="py-2 px-2">
-                        {isCash ? (
-                          <span className="inline-block bg-slate-100 text-slate-400 px-2.5 py-1.5 rounded font-semibold">
-                            입력 불필요
-                          </span>
-                        ) : (
-                          <PrivateNumberInput
-
-                            className="bg-transparent border border-slate-200 rounded px-2 py-1.5 outline-none focus:border-blue-500 font-mono text-slate-600 w-32"
-                            value={Math.round(a.avgPriceKrw)}
-                            onChange={(e) => updateAsset(a.id, "avgPriceKrw", e.target.value)}
-                          />
-                        )}
-                      </td>
-                      <td className="py-2 px-2 font-mono text-slate-700 font-semibold">
-                        {isCash ? (
-                          <PrivateNumberInput
-
-                            step="0.01"
-                            className="border border-emerald-300 bg-emerald-50/30 rounded px-2 py-1.5 outline-none focus:border-emerald-600 font-mono font-bold text-emerald-700 w-28"
-                            value={Math.round(a.currentPriceUsd * 100) / 100}
-                            onChange={(e) => updateAsset(a.id, "currentPriceUsd", e.target.value)}
-                            placeholder="달러 보유액"
-                          />
-                        ) : (
-                          `$${formatNum(a.currentPriceUsd)}`
-                        )}
-                      </td>
-                      <td className="py-2 px-2 font-mono text-slate-700 font-semibold">
-                        {isCash ? (
-                          <PrivateNumberInput
-
-                            className="border border-emerald-300 bg-emerald-50/30 rounded px-2 py-1.5 outline-none focus:border-emerald-600 font-mono font-bold text-emerald-700 w-32"
-                            value={Math.round(a.currentPriceKrw)}
-                            onChange={(e) => updateAsset(a.id, "currentPriceKrw", e.target.value)}
-                            placeholder="원화 보유액"
-                          />
-                        ) : (
-                          `₩${formatNum(Math.round(a.currentPriceKrw))}`
-                        )}
-                      </td>
-                      <td className={`py-2 px-2 font-bold ${profitRateUsd >= 0 ? "text-emerald-500" : "text-rose-500"}`}>
-                        {isCash ? "0.00%" : `${profitRateUsd >= 0 ? "+" : ""}${profitRateUsd.toFixed(2)}%`}
-                      </td>
-                      <td className={`py-2 px-2 font-bold ${profitRateKrw >= 0 ? "text-emerald-500" : "text-rose-500"}`}>
-                        {isCash ? "0.00%" : `${profitRateKrw >= 0 ? "+" : ""}${profitRateKrw.toFixed(2)}%`}
-                      </td>
-                      <td className="py-2 px-2 text-center">
-                        <div className="flex items-center justify-center gap-2">
-                          {!isCash && (
-                            <button
-                              onClick={() => fetchCurrentPrice(a.id, a.category, a.name, usdToKrw)}
-                              className="bg-slate-200 hover:bg-blue-100 text-slate-600 hover:text-blue-600 p-1.5 rounded transition-colors"
-                              title="시세 동기화"
-                            >
-                              ↻
-                            </button>
-                          )}
-                          <button
-                            onClick={() => removeAsset(a.id)}
-                            className="text-slate-300 hover:text-red-500 font-bold text-md transition-colors"
-                            title="종목 삭제"
-                          >
-                            ✕
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+          {(visibleAssets.length > 0 || assets.length === 0) && <AssetHoldingList assets={visibleAssets} allAssets={assets}
+            currency={currency} onUpdate={updateAsset} onRemove={removeAsset} refreshing={isRefreshing}
+            orderingEnabled={assetSort === 'registered'} onReorder={reorderAsset}
+            onRefresh={asset => { void fetchCurrentPrice(asset.id, asset.category, asset.name, usdToKrw); }} />}
 
           {/* 테이블 하단 시세 출처 및 기준 시각 안내 */}
           <div className="mt-3 flex flex-col sm:flex-row justify-between items-start sm:items-center text-[11px] text-slate-400 gap-1 px-1">
             <span>
-              * 현재 시세 출처: <strong>Yahoo Finance API</strong> (미국주식: NASDAQ/NYSE, 국내주식: KRX, 가상자산: CoinMarketCap/Yahoo) | 기준 시각:{" "}
+              * 자동 시세: <strong>Yahoo Finance API</strong> · 무한매수: 직접 입력 | 자동 시세 기준 시각:{" "}
               <strong>{priceTimestamp} (KST)</strong>
             </span>
             <span>

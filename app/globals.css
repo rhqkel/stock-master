@@ -139,6 +139,61 @@ body { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-ins
 .asset-search-controls input, .asset-search-controls select { width: 100%; min-width: 0; min-height: 46px; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 10px; background: #f8fafc; color: #0f172a; font-size: 14px; }
 .asset-search-controls button { min-height: 46px; padding: 10px 14px; border-radius: 10px; background: #f1f5f9; color: #475569; font-weight: 700; font-size: 13px; }
 .asset-controls-note { font-size: 12px; line-height: 1.7; color: #64748b; margin-bottom: 14px; }
+.asset-manager-subtitle { display: block; margin-top: 5px; font-size: 12px; font-weight: 400; color: #64748b; }
+.asset-order-notice { display: flex; align-items: center; justify-content: space-between; gap: 12px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 12px 14px; margin-bottom: 10px; }
+.asset-order-notice p { font-size: 12px; line-height: 1.7; color: #475569; }
+.asset-order-notice button { flex-shrink: 0; padding: 8px 12px; border-radius: 8px; background: white; border: 1px solid #cbd5e1; font-size: 12px; color: #1d4ed8; font-weight: 700; }
+.holding-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.holding-card { min-width: 0; border: 1px solid #e2e8f0; border-radius: 18px; background: #fff; box-shadow: 0 2px 10px #0f172a04; overflow: hidden; transition: border-color .15s, box-shadow .15s; }
+.holding-card:hover { border-color: #bfdbfe; box-shadow: 0 5px 20px #0f172a08; }
+.holding-card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; padding: 20px 20px 0; }
+.holding-identity { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.holding-identity > div { min-width: 0; }
+.holding-rank { display: grid; place-items: center; width: 36px; height: 36px; flex-shrink: 0; border-radius: 11px; background: #f1f5f9; color: #94a3b8; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.holding-identity h4 { font-size: 18px; font-weight: 800; color: #0f172a; line-height: 1.4; margin-top: 5px; overflow-wrap: anywhere; }
+.holding-category { font-size: 11px; font-weight: 700; color: #475569; }
+.holding-category.is-manual { color: #7c3aed; }
+.holding-source { flex-shrink: 0; border-radius: 7px; padding: 5px 8px; background: #f8fafc; color: #64748b; font-size: 10px; font-weight: 600; }
+.holding-metrics { display: grid; grid-template-columns: 1.5fr .8fr 1fr; gap: 12px; padding: 22px 20px 14px; }
+.holding-metrics > div { min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.holding-metrics span, .holding-readonly > span { font-size: 11px; color: #64748b; }
+.holding-metrics strong { font-size: 16px; font-weight: 750; color: #334155; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.holding-metrics > div:first-child strong { font-size: 22px; font-weight: 800; letter-spacing: -.04em; color: #0f172a; }
+.holding-positive { color: #047857 !important; }
+.holding-negative { color: #e11d48 !important; }
+.holding-price-line { display: flex; flex-wrap: wrap; gap: 6px 14px; padding: 0 20px 16px; font-size: 11px; color: #64748b; line-height: 1.7; overflow-wrap: anywhere; }
+.holding-price-line b { color: #475569; font-weight: 600; }
+.holding-editor { margin: 0 20px; border-top: 1px solid #f1f5f9; }
+.holding-editor summary { display: flex; justify-content: space-between; align-items: center; min-height: 46px; font-size: 12px; font-weight: 700; color: #475569; list-style: none; cursor: pointer; }
+.holding-editor summary::-webkit-details-marker { display: none; }
+.holding-editor summary:focus-visible { outline: 3px solid #60a5fa; }
+.holding-editor[open] summary { color: #1d4ed8; }
+.holding-fields { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 12px; padding: 8px 0 12px; }
+.holding-fields label { display: grid; gap: 6px; font-size: 11px; font-weight: 600; color: #475569; min-width: 0; }
+.holding-fields input, .holding-fields select { width: 100%; min-width: 0; min-height: 42px; background: #f8fafc; color: #0f172a; border: 1px solid #cbd5e1; border-radius: 9px; padding: 9px 10px; font-size: 13px; }
+.holding-readonly { display: flex; flex-direction: column; justify-content: center; gap: 6px; min-width: 0; }
+.holding-readonly b { font-size: 12px; font-weight: 600; color: #475569; overflow-wrap: anywhere; }
+.holding-hint { font-size: 11px; line-height: 1.8; color: #64748b; padding-bottom: 10px; }
+.holding-card-bottom { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 16px; background: #f8fafc; border-top: 1px solid #f1f5f9; }
+.holding-order-controls { display: flex; gap: 4px; align-items: center; min-width: 0; }
+.holding-order-controls button, .holding-actions button { min-width: 32px; min-height: 36px; padding: 6px 9px; border: 1px solid #e2e8f0; background: white; color: #475569; border-radius: 8px; font-size: 12px; font-weight: 700; }
+.holding-order-controls select { min-width: 0; max-width: 130px; min-height: 36px; background: white; color: #475569; border: 1px solid #e2e8f0; border-radius: 8px; padding: 6px; font-size: 11px; }
+.holding-order-controls button:disabled, .holding-order-controls select:disabled { cursor: not-allowed; opacity: .4; }
+.holding-actions { display: flex; gap: 5px; margin-left: auto; }
+.holding-actions button { color: #1d4ed8; }
+.holding-actions .holding-delete { color: #be123c; border-color: transparent; background: transparent; }
+@media (max-width: 1023px) { .holding-list { grid-template-columns: minmax(0,1fr); } }
+@media (max-width: 480px) {
+  .holding-card-top { padding: 16px 16px 0; }
+  .holding-metrics { padding: 18px 16px 12px; gap: 8px; grid-template-columns: 1.4fr .8fr 1fr; }
+  .holding-metrics > div:first-child strong { font-size: 19px; }
+  .holding-metrics strong { font-size: 14px; }
+  .holding-metrics span { font-size: 10px; }
+  .holding-editor { margin: 0 16px; }
+  .holding-price-line { padding-left: 16px; padding-right: 16px; }
+  .holding-order-controls button, .holding-actions button, .holding-order-controls select { min-height: 42px; }
+  .holding-order-controls select { max-width: 110px; }
+}
 .portfolio-dashboard input:disabled { background: #f1f5f9; color: #64748b; opacity: 1; }
 @media (max-width: 767px) {
   .asset-search-controls { grid-template-columns: repeat(2,minmax(0,1fr)); }

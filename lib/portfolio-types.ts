@@ -8,6 +8,7 @@ export interface Asset {
   currentPriceUsd: number;
   currentPriceKrw: number;
   cashCurrency?: 'KRW' | 'USD';
+  manualPriceCurrency?: 'KRW' | 'USD';
   return1D?: number;
   return1W?: number;
   return1M?: number;

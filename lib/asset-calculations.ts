@@ -1,7 +1,25 @@
 import type { Asset } from './portfolio-types';
 
+export const ASSET_CATEGORIES = ['가상자산', '미국주식', '국내주식', '무한매수', '현금'];
+
+export function moveAssetToIndex(assets: Asset[], id: string, index: number): Asset[] {
+  const previousIndex = assets.findIndex(asset => asset.id === id);
+  if (previousIndex < 0 || !Number.isFinite(index)) return assets;
+  const target = Math.max(0, Math.min(assets.length - 1, Math.trunc(index)));
+  if (target === previousIndex) return assets;
+  const ordered = [...assets];
+  const [asset] = ordered.splice(previousIndex, 1);
+  ordered.splice(target, 0, asset);
+  return ordered;
+}
+
 export function revalueAsset(asset: Asset, rate: number): Asset {
   if (!Number.isFinite(rate) || rate <= 0) return asset;
+  if (asset.category === '무한매수') {
+    return asset.manualPriceCurrency === 'KRW'
+      ? { ...asset, currentPriceUsd: asset.currentPriceKrw / rate }
+      : { ...asset, currentPriceKrw: asset.currentPriceUsd * rate };
+  }
   if (asset.category === '미국주식' || asset.category === '가상자산') {
     return { ...asset, currentPriceKrw: asset.currentPriceUsd * rate };
   }
@@ -32,6 +50,18 @@ export function editAsset(asset: Asset, field: keyof Asset, value: string | numb
     if (field === 'currentPriceUsd') updated.cashCurrency = 'USD';
     if (field === 'currentPriceKrw') updated.cashCurrency = 'KRW';
     return revalueAsset(updated, rate);
+  }
+  if (updated.category === '무한매수') {
+    if (field === 'category') {
+      updated.manualPriceCurrency = asset.manualPriceCurrency || 'USD';
+      updated.return1D = updated.return1W = updated.return1M = updated.return1Y = undefined;
+    }
+    if (field === 'currentPriceUsd' || field === 'currentPriceKrw' || field === 'manualPriceCurrency') {
+      if (field === 'currentPriceUsd') updated.manualPriceCurrency = 'USD';
+      if (field === 'currentPriceKrw') updated.manualPriceCurrency = 'KRW';
+      updated.return1D = updated.return1W = updated.return1M = updated.return1Y = undefined;
+      return revalueAsset(updated, rate);
+    }
   }
   // Initialize a missing counterpart for a new asset; never overwrite an existing acquisition cost.
   if (field === 'avgPriceUsd' && asset.avgPriceKrw === 0) updated.avgPriceKrw = updated.avgPriceUsd * rate;
