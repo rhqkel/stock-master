@@ -5,6 +5,17 @@ import { getSupabase } from '@/lib/supabase';
 import { emptyPortfolio, readLocal, validPortfolio, writeLocal, type PortfolioData } from '@/lib/portfolio-storage';
 import PortfolioDashboard from './portfolio-dashboard';
 
+function authErrorMessage(error: unknown, mode: 'login' | 'signup' | 'reset' | 'password') {
+  const message = error instanceof Error ? error.message.toLowerCase() : '';
+  if (message.includes('invalid login credentials')) return '이메일 또는 비밀번호가 맞지 않습니다.';
+  if (message.includes('email not confirmed')) return '이메일 인증이 아직 완료되지 않았습니다. 가입 메일의 인증 링크를 먼저 열어주세요.';
+  if (message.includes('email address not authorized')) return '이메일 발송이 현재 허용되지 않았습니다. 관리자에게 이메일 발송 설정을 요청해주세요.';
+  if (message.includes('rate limit') || message.includes('security purposes')) return '요청이 잠시 제한되었습니다. 몇 분 뒤 다시 시도해주세요.';
+  if (message.includes('failed to fetch') || message.includes('network')) return '인증 서버에 연결하지 못했습니다. 인터넷 연결을 확인한 뒤 다시 시도해주세요.';
+  if (mode === 'reset') return '재설정 메일을 보내지 못했습니다. 이메일 주소를 확인하거나 잠시 후 다시 시도해주세요.';
+  return '처리하지 못했습니다. 잠시 후 다시 시도해주세요.';
+}
+
 export default function AccountDashboard() {
   const [client] = useState(getSupabase);
   const [user, setUser] = useState<User | null>(null);
@@ -44,7 +55,7 @@ export default function AccountDashboard() {
         const { error } = await client.auth.signInWithPassword({ email, password });
         if (error) throw error;
       }
-    } catch { setMessage('처리하지 못했습니다. 입력 정보·이메일 인증 여부를 확인하거나 잠시 후 재시도해주세요.'); }
+    } catch (error) { setMessage(authErrorMessage(error, mode)); }
     finally { setBusy(false); }
   }
   if (checking) return <main className="account-shell" role="status">로그인 확인 중…</main>;
